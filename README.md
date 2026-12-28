@@ -1,0 +1,36 @@
+# Investment Growth Basic
+
+A self-contained savings growth projection app. No dependencies, no CDNs, no build step.
+
+## Features
+
+- Sliders for initial amount, monthly contribution, annual growth rate, current age and retirement age
+- Monthly compounding projection with GBP formatting
+- Area chart of total value vs contributions, with hover details
+- Stacked bar chart of contributions and growth by age
+- Safe monthly withdrawal estimate to age 95
+
+## Run locally
+
+Open `index.html` in any browser — double-clicking the file is enough. It works fully offline.
+
+## Live demo
+
+[https://oramm27.github.io/Investment-Growth-Basic/](https://oramm27.github.io/Investment-Growth-Basic/)
+
+## How the projection works
+
+- Each month: `value = value × (1 + annualRate/12) + monthlyContribution`
+- If retirement age is less than or equal to current age, a one-year projection is used instead.
+- The safe withdrawal is the maximum fixed monthly amount (rounded down to whole £) so the pot lasts until age 95, assuming growth continues at the same annual rate after retirement.
+- Amounts are shown in future £, with no inflation adjustment.
+
+## Files
+
+- `index.html` — the entire app
+- `manifest.json` — app install metadata
+- `sw.js` — offline cache
+
+## Disclaimer
+
+Growth compounds monthly at a fixed rate. Projections only, not financial advice.
