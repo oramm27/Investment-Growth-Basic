@@ -19,6 +19,10 @@
   .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
   header h1 { font-size: 1.5rem; margin: 0 0 4px; }
   header p { margin: 0 0 20px; color: #94a3b8; font-size: 0.9rem; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .header-row h1 { margin: 0; }
+  .share-button { display: inline-block; background: #25d366; color: #052e16; padding: 8px 12px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+  .share-button:hover { background: #4be07a; }
   .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
   .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; }
@@ -69,7 +73,10 @@
 <body>
 <main class="wrap">
   <header>
-    <h1>Savings Growth Projection</h1>
+    <div class="header-row">
+      <h1>Savings Growth Projection</h1>
+      <a class="share-button" id="shareWhatsApp" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+    </div>
     <p>See how regular saving could grow by retirement. Adjust the sliders to explore.</p>
   </header>
   <div class="layout">
@@ -445,6 +452,9 @@
       render();
     });
   });
+
+  var shareText = 'Check out my savings projection app: https://oramm27.github.io/Investment-Growth-Basic/';
+  $('shareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(shareText);
 
   syncOutputs();
   render();
