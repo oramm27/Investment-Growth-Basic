@@ -38,6 +38,8 @@
   .stat.contrib .value { color: #0ea5e9; }
   .stat.growth .value { color: #10b981; }
   .stat.total .value { color: #6366f1; }
+  .stat.withdrawal .value { color: #6366f1; }
+  .stat .sub { font-size: 0.78rem; color: #64748b; margin-top: 4px; }
   .chart-card { padding: 16px; }
   .chart-card h2 { font-size: 0.95rem; margin: 0 0 4px; }
   .chart-card .desc { font-size: 0.78rem; color: #64748b; margin: 0 0 12px; }
@@ -108,6 +110,11 @@
           <div class="label" id="statValueLabel">Value at 68</div>
           <div class="value" id="statValue">£0</div>
         </div>
+      </div>
+      <div class="card stat withdrawal">
+        <div class="label">Safe monthly withdrawal · to age 95</div>
+        <div class="value" id="statWithdrawal">£0</div>
+        <div class="sub" id="withdrawalDesc"></div>
       </div>
       <div class="card chart-card">
         <h2>Total value vs contributions</h2>
@@ -189,6 +196,17 @@
     return { points: points, endAge: p.currentAge + years, years: years };
   }
 
+  function safeWithdrawal(value, endAge, annualRate) {
+    var months = (95 - endAge) * 12;
+    if (!(months > 0)) return null;
+    if (!(value > 0)) return { monthly: 0, yearly: 0, months: months };
+    var q = 1 + annualRate / 100 / 12;
+    var w = q === 1 ? value / months : value * (q - 1) / (1 - Math.pow(q, -months));
+    if (!isFinite(w) || w < 0) w = 0;
+    var monthly = Math.floor(w);
+    return { monthly: monthly, yearly: monthly * 12, months: months };
+  }
+
   function niceStep(raw) {
     var pow = Math.pow(10, Math.floor(Math.log10(raw)));
     var n = raw / pow;
@@ -240,6 +258,18 @@
     $('statGrowth').textContent = gbp.format(last.growth);
     $('statValue').textContent = gbp.format(last.value);
     $('statValueLabel').textContent = 'Value at ' + d.endAge;
+  }
+
+  function renderWithdrawal(d, p) {
+    var last = d.points[d.points.length - 1];
+    var w = safeWithdrawal(last.value, d.endAge, p.rate);
+    if (!w) {
+      $('statWithdrawal').textContent = '—';
+      $('withdrawalDesc').textContent = 'Retirement age must be below 95 for this estimate.';
+      return;
+    }
+    $('statWithdrawal').textContent = gbp.format(w.monthly);
+    $('withdrawalDesc').textContent = gbp.format(w.yearly) + ' a year · pot lasts to age 95 at ' + p.rate.toFixed(1) + '% growth';
   }
 
   function renderArea(points) {
@@ -401,8 +431,10 @@
   }
 
   function render() {
-    var d = project(readInputs());
+    var p = readInputs();
+    var d = project(p);
     renderStats(d);
+    renderWithdrawal(d, p);
     renderArea(d.points);
     renderBars(d.points);
   }
