@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#020617">
+<link rel="manifest" href="manifest.json">
+<title>Savings Growth Projection</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #020617;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  header p { margin: 0 0 20px; color: #94a3b8; font-size: 0.9rem; }
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; }
+  .panel { padding: 16px; }
+  .control { margin-bottom: 16px; }
+  .control .row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 8px; }
+  .control label { font-size: 0.85rem; color: #cbd5e1; }
+  .control output { font-size: 0.85rem; font-weight: 600; color: #e2e8f0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type="range"] { width: 100%; accent-color: #6366f1; cursor: pointer; margin: 0; }
+  .note { font-size: 0.75rem; color: #64748b; border-top: 1px solid #1e293b; padding-top: 12px; margin: 4px 0 0; }
+  .content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 600px) { .stats { grid-template-columns: 1fr; } }
+  .stat { padding: 14px 16px; }
+  .stat .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+  .stat .value { font-size: 1.4rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat.contrib .value { color: #0ea5e9; }
+  .stat.growth .value { color: #10b981; }
+  .stat.total .value { color: #6366f1; }
+  .chart-card { padding: 16px; }
+  .chart-card h2 { font-size: 0.95rem; margin: 0 0 4px; }
+  .chart-card .desc { font-size: 0.78rem; color: #64748b; margin: 0 0 12px; }
+  .chart-box { position: relative; }
+  .chart-box svg { display: block; width: 100%; height: auto; }
+  .tooltip {
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+    background: #020617;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.75rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    min-width: 180px;
+  }
+  .tooltip .tt-age { font-weight: 700; margin-bottom: 4px; color: #e2e8f0; }
+  .tooltip .tt-row { display: flex; justify-content: space-between; gap: 12px; color: #94a3b8; line-height: 1.7; }
+  .tooltip .tt-row b { color: #e2e8f0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+  .tooltip .swatch { width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 0.75rem; color: #94a3b8; }
+  .legend .item { display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Savings Growth Projection</h1>
+    <p>See how regular saving could grow by retirement. Adjust the sliders to explore.</p>
+  </header>
+  <div class="layout">
+    <aside class="card panel" aria-label="Projection inputs">
+      <div class="control">
+        <div class="row"><label for="inInitial">Initial amount</label><output id="outInitial" for="inInitial">£5,000</output></div>
+        <input type="range" id="inInitial" min="0" max="100000" step="500" value="5000">
+      </div>
+      <div class="control">
+        <div class="row"><label for="inMonthly">Monthly contribution</label><output id="outMonthly" for="inMonthly">£300</output></div>
+        <input type="range" id="inMonthly" min="0" max="3000" step="50" value="300">
+      </div>
+      <div class="control">
+        <div class="row"><label for="inRate">Annual growth rate</label><output id="outRate" for="inRate">5.0%</output></div>
+        <input type="range" id="inRate" min="0" max="12" step="0.5" value="5">
+      </div>
+      <div class="control">
+        <div class="row"><label for="inCurrentAge">Current age</label><output id="outCurrentAge" for="inCurrentAge">30</output></div>
+        <input type="range" id="inCurrentAge" min="16" max="80" step="1" value="30">
+      </div>
+      <div class="control">
+        <div class="row"><label for="inRetireAge">Retirement age</label><output id="outRetireAge" for="inRetireAge">68</output></div>
+        <input type="range" id="inRetireAge" min="30" max="90" step="1" value="68">
+      </div>
+      <p class="note">Growth compounds monthly at a fixed rate. Projections only, not financial advice.</p>
+    </aside>
+    <section class="content">
+      <div class="stats">
+        <div class="card stat contrib">
+          <div class="label">Total contributed</div>
+          <div class="value" id="statContributed">£0</div>
+        </div>
+        <div class="card stat growth">
+          <div class="label">Growth earned</div>
+          <div class="value" id="statGrowth">£0</div>
+        </div>
+        <div class="card stat total">
+          <div class="label" id="statValueLabel">Value at 68</div>
+          <div class="value" id="statValue">£0</div>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <h2>Total value vs contributions</h2>
+        <p class="desc">Projected savings balance and money paid in, by age. Hover the chart for detail.</p>
+        <div class="chart-box" id="areaBox">
+          <div id="areaChart"></div>
+          <div class="tooltip" id="areaTooltip" hidden></div>
+        </div>
+        <div class="legend">
+          <span class="item"><span class="swatch" style="background:#6366f1"></span>Total value</span>
+          <span class="item"><span class="swatch" style="background:#0ea5e9"></span>Contributions</span>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <h2>Contributions and growth by age</h2>
+        <p class="desc">Each bar is the total value at that age: contributions below, growth stacked on top.</p>
+        <div class="chart-box">
+          <div id="barChart"></div>
+        </div>
+        <div class="legend">
+          <span class="item"><span class="swatch" style="background:#0ea5e9"></span>Contributions</span>
+          <span class="item"><span class="swatch" style="background:#10b981"></span>Growth</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+  var gbpAxis = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', notation: 'compact', maximumFractionDigits: 1 });
+
+  var els = {
+    initial: $('inInitial'),
+    monthly: $('inMonthly'),
+    rate: $('inRate'),
+    current: $('inCurrentAge'),
+    retire: $('inRetireAge')
+  };
+
+  function r2(v) { return Math.round(v * 100) / 100; }
+
+  function syncOutputs() {
+    $('outInitial').textContent = gbp.format(+els.initial.value);
+    $('outMonthly').textContent = gbp.format(+els.monthly.value);
+    $('outRate').textContent = (+els.rate.value).toFixed(1) + '%';
+    $('outCurrentAge').textContent = els.current.value;
+    $('outRetireAge').textContent = els.retire.value;
+  }
+
+  function readInputs() {
+    return {
+      initial: +els.initial.value,
+      monthly: +els.monthly.value,
+      rate: +els.rate.value,
+      currentAge: +els.current.value,
+      retireAge: +els.retire.value
+    };
+  }
+
+  function project(p) {
+    var years = p.retireAge - p.currentAge;
+    if (!(years > 0)) years = 1;
+    var monthlyRate = p.rate / 100 / 12;
+    var value = p.initial;
+    var contributions = p.initial;
+    var points = [{ age: p.currentAge, value: value, contributions: contributions, growth: 0 }];
+    for (var y = 1; y <= years; y++) {
+      for (var mo = 0; mo < 12; mo++) {
+        value = value * (1 + monthlyRate) + p.monthly;
+        contributions += p.monthly;
+      }
+      points.push({ age: p.currentAge + y, value: value, contributions: contributions, growth: value - contributions });
+    }
+    return { points: points, endAge: p.currentAge + years, years: years };
+  }
+
+  function niceStep(raw) {
+    var pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    var n = raw / pow;
+    var f;
+    if (n <= 1) f = 1;
+    else if (n <= 2) f = 2;
+    else if (n <= 2.5) f = 2.5;
+    else if (n <= 5) f = 5;
+    else f = 10;
+    return f * pow;
+  }
+
+  function niceScale(max, targetTicks) {
+    if (!(max > 0)) max = 100;
+    var step = niceStep(max / targetTicks);
+    var top = Math.ceil(max / step) * step;
+    var ticks = [];
+    for (var v = 0; v <= top + step / 1000; v += step) ticks.push(r2(v));
+    return { top: top, ticks: ticks };
+  }
+
+  function yGrid(parts, scale, y, m, iw) {
+    scale.ticks.forEach(function (t) {
+      var yy = y(t);
+      parts.push('<line x1="' + m.l + '" y1="' + r2(yy) + '" x2="' + (m.l + iw) + '" y2="' + r2(yy) + '" stroke="#1e293b" stroke-width="1"/>');
+      parts.push('<text x="' + (m.l - 8) + '" y="' + r2(yy) + '" fill="#64748b" font-size="11" text-anchor="end" dominant-baseline="middle">' + gbpAxis.format(t) + '</text>');
+    });
+  }
+
+  function xAgeTicks(points, x, H) {
+    var minA = points[0].age;
+    var maxA = points[points.length - 1].age;
+    var span = maxA - minA;
+    var count = Math.max(1, Math.min(span, 6));
+    var seen = {};
+    var out = [];
+    for (var i = 0; i <= count; i++) {
+      var a = minA + Math.round(i * span / count);
+      if (seen[a]) continue;
+      seen[a] = true;
+      out.push('<text x="' + r2(x(a)) + '" y="' + (H - 12) + '" fill="#64748b" font-size="11" text-anchor="middle">' + a + '</text>');
+    }
+    return out;
+  }
+
+  function renderStats(d) {
+    var last = d.points[d.points.length - 1];
+    $('statContributed').textContent = gbp.format(last.contributions);
+    $('statGrowth').textContent = gbp.format(last.growth);
+    $('statValue').textContent = gbp.format(last.value);
+    $('statValueLabel').textContent = 'Value at ' + d.endAge;
+  }
+
+  function renderArea(points) {
+    var W = 760, H = 340;
+    var m = { t: 18, r: 18, b: 36, l: 64 };
+    var iw = W - m.l - m.r;
+    var ih = H - m.t - m.b;
+    var base = m.t + ih;
+    var minA = points[0].age;
+    var maxA = points[points.length - 1].age;
+    var maxV = 0;
+    points.forEach(function (p) { if (p.value > maxV) maxV = p.value; });
+    var scale = niceScale(maxV, 4);
+    var yMax = scale.top;
+    function x(a) { return m.l + (maxA === minA ? iw / 2 : (a - minA) / (maxA - minA) * iw); }
+    function y(v) { return m.t + ih - (v / yMax) * ih; }
+
+    function areaPath(key) {
+      var d = 'M ' + r2(x(points[0].age)) + ' ' + r2(base);
+      points.forEach(function (p) { d += ' L ' + r2(x(p.age)) + ' ' + r2(y(p[key])); });
+      d += ' L ' + r2(x(points[points.length - 1].age)) + ' ' + r2(base) + ' Z';
+      return d;
+    }
+    function linePath(key) {
+      var d = '';
+      points.forEach(function (p, i) {
+        d += (i === 0 ? 'M' : 'L') + ' ' + r2(x(p.age)) + ' ' + r2(y(p[key])) + ' ';
+      });
+      return d;
+    }
+
+    var parts = [];
+    parts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Total value and contributions by age">');
+    parts.push('<defs>'
+      + '<linearGradient id="gValue" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#6366f1" stop-opacity="0.35"/>'
+      + '<stop offset="100%" stop-color="#6366f1" stop-opacity="0.02"/>'
+      + '</linearGradient>'
+      + '<linearGradient id="gContrib" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.25"/>'
+      + '<stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.02"/>'
+      + '</linearGradient>'
+      + '</defs>');
+    yGrid(parts, scale, y, m, iw);
+    xAgeTicks(points, x, H).forEach(function (t) { parts.push(t); });
+
+    parts.push('<path d="' + areaPath('value') + '" fill="url(#gValue)"/>');
+    parts.push('<path d="' + areaPath('contributions') + '" fill="url(#gContrib)"/>');
+    parts.push('<path d="' + linePath('value') + '" fill="none" stroke="#6366f1" stroke-width="2" stroke-linejoin="round"/>');
+    parts.push('<path d="' + linePath('contributions') + '" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linejoin="round"/>');
+
+    parts.push('<g id="hoverGroup" visibility="hidden">');
+    parts.push('<line id="hoverLine" y1="' + m.t + '" y2="' + base + '" stroke="#475569" stroke-width="1" stroke-dasharray="4 4"/>');
+    parts.push('<circle id="dotValue" r="4.5" fill="#6366f1" stroke="#0f172a" stroke-width="2"/>');
+    parts.push('<circle id="dotContrib" r="4.5" fill="#0ea5e9" stroke="#0f172a" stroke-width="2"/>');
+    parts.push('</g>');
+    parts.push('<rect id="areaOverlay" x="' + m.l + '" y="' + m.t + '" width="' + iw + '" height="' + ih + '" fill="transparent"/>');
+    parts.push('</svg>');
+
+    var host = $('areaChart');
+    host.innerHTML = parts.join('');
+    var svg = host.querySelector('svg');
+    var overlay = host.querySelector('#areaOverlay');
+    var hoverGroup = host.querySelector('#hoverGroup');
+    var hoverLine = host.querySelector('#hoverLine');
+    var dotValue = host.querySelector('#dotValue');
+    var dotContrib = host.querySelector('#dotContrib');
+    var tip = $('areaTooltip');
+    var box = $('areaBox');
+    var n = points.length;
+
+    function row(label, value, color) {
+      return '<div class="tt-row"><span><span class="swatch" style="background:' + color + '"></span>' + label + '</span><b>' + value + '</b></div>';
+    }
+
+    overlay.addEventListener('pointermove', function (evt) {
+      var rect = svg.getBoundingClientRect();
+      var vx = (evt.clientX - rect.left) / rect.width * W;
+      var i = Math.round((vx - m.l) / iw * (n - 1));
+      if (i < 0) i = 0;
+      if (i > n - 1) i = n - 1;
+      var p = points[i];
+      var cx = x(p.age);
+      hoverGroup.setAttribute('visibility', 'visible');
+      hoverLine.setAttribute('x1', r2(cx));
+      hoverLine.setAttribute('x2', r2(cx));
+      dotValue.setAttribute('cx', r2(cx));
+      dotValue.setAttribute('cy', r2(y(p.value)));
+      dotContrib.setAttribute('cx', r2(cx));
+      dotContrib.setAttribute('cy', r2(y(p.contributions)));
+
+      tip.innerHTML = '<div class="tt-age">Age ' + p.age + '</div>'
+        + row('Total value', gbp.format(p.value), '#6366f1')
+        + row('Contributions', gbp.format(p.contributions), '#0ea5e9')
+        + row('Growth', gbp.format(p.growth), '#10b981');
+      tip.hidden = false;
+
+      var boxRect = box.getBoundingClientRect();
+      var tw = tip.offsetWidth;
+      var th = tip.offsetHeight;
+      var left = evt.clientX - boxRect.left + 14;
+      var top = evt.clientY - boxRect.top - 10;
+      if (left + tw > boxRect.width - 4) left = evt.clientX - boxRect.left - tw - 14;
+      if (left < 4) left = 4;
+      if (top + th > boxRect.height - 4) top = boxRect.height - th - 4;
+      if (top < 4) top = 4;
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    });
+    overlay.addEventListener('pointerleave', function () {
+      hoverGroup.setAttribute('visibility', 'hidden');
+      tip.hidden = true;
+    });
+  }
+
+  function renderBars(points) {
+    var W = 760, H = 300;
+    var m = { t: 18, r: 18, b: 36, l: 64 };
+    var iw = W - m.l - m.r;
+    var ih = H - m.t - m.b;
+    var base = m.t + ih;
+    var maxV = 0;
+    points.forEach(function (p) { if (p.value > maxV) maxV = p.value; });
+    var scale = niceScale(maxV, 4);
+    var yMax = scale.top;
+    function y(v) { return m.t + ih - (v / yMax) * ih; }
+
+    var n = points.length;
+    var slot = iw / n;
+    var bw = Math.max(2, Math.min(46, slot * 0.62));
+
+    var parts = [];
+    parts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Contributions and growth by age">');
+    yGrid(parts, scale, y, m, iw);
+    parts.push('<line x1="' + m.l + '" y1="' + base + '" x2="' + (m.l + iw) + '" y2="' + base + '" stroke="#334155" stroke-width="1"/>');
+
+    points.forEach(function (p, i) {
+      var cx = m.l + slot * i + slot / 2;
+      var x0 = cx - bw / 2;
+      var hc = (p.contributions / yMax) * ih;
+      var hg = (p.growth / yMax) * ih;
+      var title = 'Age ' + p.age + ' | Total ' + gbp.format(p.value)
+        + ' | Contributed ' + gbp.format(p.contributions)
+        + ' | Growth ' + gbp.format(p.growth);
+      parts.push('<g><title>' + title + '</title>');
+      if (hc > 0) parts.push('<rect x="' + r2(x0) + '" y="' + r2(base - hc) + '" width="' + r2(bw) + '" height="' + r2(hc) + '" fill="#0ea5e9" fill-opacity="0.85"/>');
+      if (hg > 0) parts.push('<rect x="' + r2(x0) + '" y="' + r2(base - hc - hg) + '" width="' + r2(bw) + '" height="' + r2(hg) + '" fill="#10b981" fill-opacity="0.85"/>');
+      parts.push('</g>');
+    });
+
+    var every = Math.max(1, Math.ceil(n / 10));
+    points.forEach(function (p, i) {
+      if (i % every !== 0 && i !== n - 1) return;
+      var cx = m.l + slot * i + slot / 2;
+      parts.push('<text x="' + r2(cx) + '" y="' + (H - 12) + '" fill="#64748b" font-size="11" text-anchor="middle">' + p.age + '</text>');
+    });
+    parts.push('</svg>');
+    $('barChart').innerHTML = parts.join('');
+  }
+
+  function render() {
+    var d = project(readInputs());
+    renderStats(d);
+    renderArea(d.points);
+    renderBars(d.points);
+  }
+
+  Object.keys(els).forEach(function (k) {
+    els[k].addEventListener('input', function () {
+      syncOutputs();
+      render();
+    });
+  });
+
+  syncOutputs();
+  render();
+})();
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js');
+    });
+  }
+</script>
+</body>
+</html>
