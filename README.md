@@ -4,8 +4,9 @@ A self-contained savings growth projection app. No dependencies, no CDNs, no bui
 
 ## Features
 
-- Sliders for initial amount, monthly contribution, annual growth rate, current age and retirement age
+- Sliders for initial amount, monthly contribution, annual growth rate, annual inflation, current age and retirement age
 - Monthly compounding projection with GBP formatting
+- Future £ / Today's £ toggle: a real-terms view that adjusts for inflation
 - Area chart of total value vs contributions, with hover details
 - Stacked bar chart of contributions and growth by age
 - Safe monthly withdrawal estimate to age 95
@@ -23,7 +24,7 @@ Open `index.html` in any browser — double-clicking the file is enough. It work
 - Each month: `value = value × (1 + annualRate/12) + monthlyContribution`
 - The retirement age slider always stays at least one year above the current age.
 - The safe withdrawal is the maximum fixed monthly amount (rounded down to whole £) so the pot lasts until age 95, assuming growth continues at the same annual rate after retirement.
-- Amounts are shown in future £, with no inflation adjustment.
+- Amounts are shown in future £ by default. The Today's £ view re-runs the projection at the real rate of return, `realRate = (1 + nominalRate) / (1 + inflation) − 1`, and assumes contributions rise with inflation — so the total contributed is the same in both views, and only growth and final value change. The safe withdrawal uses the same rate as the view it is shown in.
 
 ## Files
 

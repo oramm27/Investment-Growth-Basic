@@ -68,6 +68,10 @@
   .tooltip .swatch { width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
   .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 0.75rem; color: #94a3b8; }
   .legend .item { display: inline-flex; align-items: center; gap: 6px; }
+  .view-toggle { display: inline-flex; align-self: flex-start; gap: 4px; background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 4px; }
+  .view-toggle button { appearance: none; background: transparent; border: 0; border-radius: 7px; padding: 6px 14px; color: #94a3b8; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+  .view-toggle button[aria-pressed="true"] { background: #6366f1; color: #ffffff; }
+  .control.muted { opacity: 0.45; }
 </style>
 </head>
 <body>
@@ -93,6 +97,10 @@
         <div class="row"><label for="inRate">Annual growth rate</label><output id="outRate" for="inRate">5.0%</output></div>
         <input type="range" id="inRate" min="0" max="12" step="0.5" value="5">
       </div>
+      <div class="control muted" id="inflationControl">
+        <div class="row"><label for="inInflation">Annual inflation</label><output id="outInflation" for="inInflation">2.5%</output></div>
+        <input type="range" id="inInflation" min="0" max="10" step="0.1" value="2.5">
+      </div>
       <div class="control">
         <div class="row"><label for="inCurrentAge">Current age</label><output id="outCurrentAge" for="inCurrentAge">30</output></div>
         <input type="range" id="inCurrentAge" min="16" max="80" step="1" value="30">
@@ -101,9 +109,13 @@
         <div class="row"><label for="inRetireAge">Retirement age</label><output id="outRetireAge" for="inRetireAge">68</output></div>
         <input type="range" id="inRetireAge" min="30" max="90" step="1" value="68">
       </div>
-      <p class="note">Growth compounds monthly at a fixed rate. Projections only, not financial advice.</p>
+      <p class="note">Growth compounds monthly at a fixed rate. Today's £ assumes contributions rise with inflation. Projections only, not financial advice.</p>
     </aside>
     <section class="content">
+      <div class="view-toggle" role="group" aria-label="Show amounts in">
+        <button type="button" id="viewNominal" aria-pressed="true">Future £</button>
+        <button type="button" id="viewReal" aria-pressed="false">Today's £</button>
+      </div>
       <div class="stats">
         <div class="card stat contrib">
           <div class="label">Total contributed</div>
@@ -119,7 +131,7 @@
         </div>
       </div>
       <div class="card stat withdrawal">
-        <div class="label">Safe monthly withdrawal · to age 95</div>
+        <div class="label" id="withdrawalLabel">Safe monthly withdrawal · to age 95</div>
         <div class="value" id="statWithdrawal">£0</div>
         <div class="sub" id="withdrawalDesc"></div>
       </div>
@@ -162,6 +174,7 @@
     initial: $('inInitial'),
     monthly: $('inMonthly'),
     rate: $('inRate'),
+    inflation: $('inInflation'),
     current: $('inCurrentAge'),
     retire: $('inRetireAge')
   };
@@ -172,6 +185,7 @@
     $('outInitial').textContent = gbp.format(+els.initial.value);
     $('outMonthly').textContent = gbp.format(+els.monthly.value);
     $('outRate').textContent = (+els.rate.value).toFixed(1) + '%';
+    $('outInflation').textContent = (+els.inflation.value).toFixed(1) + '%';
     $('outCurrentAge').textContent = els.current.value;
     $('outRetireAge').textContent = els.retire.value;
   }
@@ -186,11 +200,30 @@
     }
   }
 
+  var view = 'nominal';
+
+  function realRate(nominal, inflation) {
+    return ((1 + nominal / 100) / (1 + inflation / 100) - 1) * 100;
+  }
+
+  function moneyLabel() {
+    return view === 'real' ? ' · today\'s £' : '';
+  }
+
+  function setView(next) {
+    view = next;
+    $('viewNominal').setAttribute('aria-pressed', String(view === 'nominal'));
+    $('viewReal').setAttribute('aria-pressed', String(view === 'real'));
+    $('inflationControl').classList.toggle('muted', view === 'nominal');
+    render();
+  }
+
   function readInputs() {
     return {
       initial: +els.initial.value,
       monthly: +els.monthly.value,
       rate: +els.rate.value,
+      inflation: +els.inflation.value,
       currentAge: +els.current.value,
       retireAge: +els.retire.value
     };
@@ -274,11 +307,12 @@
     $('statContributed').textContent = gbp.format(last.contributions);
     $('statGrowth').textContent = gbp.format(last.growth);
     $('statValue').textContent = gbp.format(last.value);
-    $('statValueLabel').textContent = 'Value at ' + d.endAge;
+    $('statValueLabel').textContent = 'Value at ' + d.endAge + moneyLabel();
   }
 
   function renderWithdrawal(d, p) {
     var last = d.points[d.points.length - 1];
+    $('withdrawalLabel').textContent = 'Safe monthly withdrawal · to age 95' + moneyLabel();
     var w = safeWithdrawal(last.value, d.endAge, p.rate);
     if (!w) {
       $('statWithdrawal').textContent = '—';
@@ -286,7 +320,7 @@
       return;
     }
     $('statWithdrawal').textContent = gbp.format(w.monthly);
-    $('withdrawalDesc').textContent = gbp.format(w.yearly) + ' a year · pot lasts to age 95 at ' + p.rate.toFixed(1) + '% growth';
+    $('withdrawalDesc').textContent = gbp.format(w.yearly) + ' a year · pot lasts to age 95 at ' + p.rate.toFixed(1) + '% ' + (view === 'real' ? 'real ' : '') + 'growth';
   }
 
   function renderArea(points) {
@@ -449,6 +483,7 @@
 
   function render() {
     var p = readInputs();
+    if (view === 'real') p.rate = realRate(p.rate, p.inflation);
     var d = project(p);
     renderStats(d);
     renderWithdrawal(d, p);
@@ -467,9 +502,12 @@
   var shareText = 'Check out my savings projection app: https://oramm27.github.io/Investment-Growth-Basic/';
   $('shareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(shareText);
 
+  $('viewNominal').addEventListener('click', function () { setView('nominal'); });
+  $('viewReal').addEventListener('click', function () { setView('real'); });
+
   syncAgeConstraints();
   syncOutputs();
-  render();
+  setView('nominal');
 })();
 </script>
 <script>
