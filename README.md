@@ -21,7 +21,7 @@ Open `index.html` in any browser — double-clicking the file is enough. It work
 ## How the projection works
 
 - Each month: `value = value × (1 + annualRate/12) + monthlyContribution`
-- If retirement age is less than or equal to current age, a one-year projection is used instead.
+- The retirement age slider always stays at least one year above the current age.
 - The safe withdrawal is the maximum fixed monthly amount (rounded down to whole £) so the pot lasts until age 95, assuming growth continues at the same annual rate after retirement.
 - Amounts are shown in future £, with no inflation adjustment.
 
