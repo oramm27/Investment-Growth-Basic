@@ -512,6 +512,11 @@
 </script>
 <script>
   if ('serviceWorker' in navigator) {
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController) window.location.reload();
+      hadController = true;
+    });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js');
     });

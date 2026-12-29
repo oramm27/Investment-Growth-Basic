@@ -30,7 +30,7 @@ Open `index.html` in any browser — double-clicking the file is enough. It work
 
 - `index.html` — the entire app
 - `manifest.json` — app install metadata
-- `sw.js` — offline cache
+- `sw.js` — offline cache; network-first so updates load on the next visit, falling back to the cache offline
 
 ## Disclaimer
 
