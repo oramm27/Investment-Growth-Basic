@@ -176,6 +176,16 @@
     $('outRetireAge').textContent = els.retire.value;
   }
 
+  var retireMinFloor = +els.retire.min;
+
+  function syncAgeConstraints() {
+    var minRetire = Math.max(retireMinFloor, +els.current.value + 1);
+    els.retire.min = String(minRetire);
+    if (+els.retire.value < minRetire) {
+      els.retire.value = String(minRetire);
+    }
+  }
+
   function readInputs() {
     return {
       initial: +els.initial.value,
@@ -448,6 +458,7 @@
 
   Object.keys(els).forEach(function (k) {
     els[k].addEventListener('input', function () {
+      syncAgeConstraints();
       syncOutputs();
       render();
     });
@@ -456,6 +467,7 @@
   var shareText = 'Check out my savings projection app: https://oramm27.github.io/Investment-Growth-Basic/';
   $('shareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(shareText);
 
+  syncAgeConstraints();
   syncOutputs();
   render();
 })();
