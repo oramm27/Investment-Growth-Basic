@@ -72,6 +72,11 @@
   .view-toggle button { appearance: none; background: transparent; border: 0; border-radius: 7px; padding: 6px 14px; color: #94a3b8; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
   .view-toggle button[aria-pressed="true"] { background: #6366f1; color: #ffffff; }
   .control.muted { opacity: 0.45; }
+  .hint { font-size: 0.72rem; color: #64748b; margin: -8px 0 14px; line-height: 1.45; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper input[type="range"] { flex: 1; min-width: 0; }
+  .step-btn { flex: none; width: 26px; height: 26px; padding: 0; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; font-size: 1rem; line-height: 1; cursor: pointer; }
+  .step-btn:hover { background: #334155; }
 </style>
 </head>
 <body>
@@ -109,6 +114,11 @@
         <div class="row"><label for="inRetireAge">Retirement age</label><output id="outRetireAge" for="inRetireAge">68</output></div>
         <input type="range" id="inRetireAge" min="30" max="90" step="1" value="68">
       </div>
+      <div class="control">
+        <div class="row"><label for="inPlanAge">Plan to age</label><output id="outPlanAge" for="inPlanAge">95</output></div>
+        <input type="range" id="inPlanAge" min="90" max="100" step="1" value="95">
+      </div>
+      <p class="hint">UK life expectancy at birth: 79.4 years (men), 83.3 (women) — ONS 2023–25. Planning past the average leaves margin for living longer.</p>
       <p class="note">Growth compounds monthly at a fixed rate. Today's £ assumes contributions rise with inflation. Projections only, not financial advice.</p>
     </aside>
     <section class="content">
@@ -176,7 +186,8 @@
     rate: $('inRate'),
     inflation: $('inInflation'),
     current: $('inCurrentAge'),
-    retire: $('inRetireAge')
+    retire: $('inRetireAge'),
+    plan: $('inPlanAge')
   };
 
   function r2(v) { return Math.round(v * 100) / 100; }
@@ -188,15 +199,22 @@
     $('outInflation').textContent = (+els.inflation.value).toFixed(1) + '%';
     $('outCurrentAge').textContent = els.current.value;
     $('outRetireAge').textContent = els.retire.value;
+    $('outPlanAge').textContent = els.plan.value;
   }
 
   var retireMinFloor = +els.retire.min;
+  var planMinFloor = +els.plan.min;
 
   function syncAgeConstraints() {
     var minRetire = Math.max(retireMinFloor, +els.current.value + 1);
     els.retire.min = String(minRetire);
     if (+els.retire.value < minRetire) {
       els.retire.value = String(minRetire);
+    }
+    var minPlan = Math.max(planMinFloor, +els.retire.value + 1);
+    els.plan.min = String(minPlan);
+    if (+els.plan.value < minPlan) {
+      els.plan.value = String(minPlan);
     }
   }
 
@@ -225,7 +243,8 @@
       rate: +els.rate.value,
       inflation: +els.inflation.value,
       currentAge: +els.current.value,
-      retireAge: +els.retire.value
+      retireAge: +els.retire.value,
+      planAge: +els.plan.value
     };
   }
 
@@ -246,8 +265,8 @@
     return { points: points, endAge: p.currentAge + years, years: years };
   }
 
-  function safeWithdrawal(value, endAge, annualRate) {
-    var months = (95 - endAge) * 12;
+  function safeWithdrawal(value, endAge, annualRate, planAge) {
+    var months = (planAge - endAge) * 12;
     if (!(months > 0)) return null;
     if (!(value > 0)) return { monthly: 0, yearly: 0, months: months };
     var q = 1 + annualRate / 100 / 12;
@@ -312,15 +331,15 @@
 
   function renderWithdrawal(d, p) {
     var last = d.points[d.points.length - 1];
-    $('withdrawalLabel').textContent = 'Safe monthly withdrawal · to age 95' + moneyLabel();
-    var w = safeWithdrawal(last.value, d.endAge, p.rate);
+    $('withdrawalLabel').textContent = 'Safe monthly withdrawal · to age ' + p.planAge + moneyLabel();
+    var w = safeWithdrawal(last.value, d.endAge, p.rate, p.planAge);
     if (!w) {
       $('statWithdrawal').textContent = '—';
-      $('withdrawalDesc').textContent = 'Retirement age must be below 95 for this estimate.';
+      $('withdrawalDesc').textContent = 'Plan age must be above retirement age for this estimate.';
       return;
     }
     $('statWithdrawal').textContent = gbp.format(w.monthly);
-    $('withdrawalDesc').textContent = gbp.format(w.yearly) + ' a year · pot lasts to age 95 at ' + p.rate.toFixed(1) + '% ' + (view === 'real' ? 'real ' : '') + 'growth';
+    $('withdrawalDesc').textContent = gbp.format(w.yearly) + ' a year · pot lasts to age ' + p.planAge + ' at ' + p.rate.toFixed(1) + '% ' + (view === 'real' ? 'real ' : '') + 'growth';
   }
 
   function renderArea(points) {
@@ -491,12 +510,44 @@
     renderBars(d.points);
   }
 
+  function onInputChange() {
+    syncAgeConstraints();
+    syncOutputs();
+    render();
+  }
+
+  function addStepper(input) {
+    var label = document.querySelector('label[for="' + input.id + '"]');
+    var name = label ? label.textContent : input.id;
+    var wrap = document.createElement('div');
+    wrap.className = 'stepper';
+    input.parentNode.insertBefore(wrap, input);
+
+    function makeButton(symbol, direction, action) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'step-btn';
+      btn.textContent = symbol;
+      btn.setAttribute('aria-label', action + ' ' + name);
+      btn.addEventListener('click', function () {
+        var step = +input.step || 1;
+        var next = +input.value + direction * step;
+        next = Math.min(+input.max, Math.max(+input.min, next));
+        var decimals = (String(input.step).split('.')[1] || '').length;
+        input.value = next.toFixed(decimals);
+        onInputChange();
+      });
+      return btn;
+    }
+
+    wrap.appendChild(makeButton('−', -1, 'Decrease'));
+    wrap.appendChild(input);
+    wrap.appendChild(makeButton('+', 1, 'Increase'));
+  }
+
   Object.keys(els).forEach(function (k) {
-    els[k].addEventListener('input', function () {
-      syncAgeConstraints();
-      syncOutputs();
-      render();
-    });
+    els[k].addEventListener('input', onInputChange);
+    addStepper(els[k]);
   });
 
   var shareText = 'Check out my savings projection app: https://oramm27.github.io/Investment-Growth-Basic/';
