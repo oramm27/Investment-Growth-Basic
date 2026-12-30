@@ -73,6 +73,15 @@
   .view-toggle button[aria-pressed="true"] { background: #6366f1; color: #ffffff; }
   .control.muted { opacity: 0.45; }
   .hint { font-size: 0.72rem; color: #64748b; margin: -8px 0 14px; line-height: 1.45; }
+  .pension-control .hint { margin: 6px 0 0; }
+  .pension-row { align-items: center; }
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch-track { position: absolute; inset: 0; background: #334155; border-radius: 999px; cursor: pointer; transition: background 0.2s; }
+  .switch-track::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #ffffff; border-radius: 50%; transition: transform 0.2s; }
+  .switch input:checked + .switch-track { background: #6366f1; }
+  .switch input:checked + .switch-track::before { transform: translateX(18px); }
+  .switch input:focus-visible + .switch-track { outline: 2px solid #a5b4fc; outline-offset: 2px; }
   .stepper { display: flex; align-items: center; gap: 8px; }
   .stepper input[type="range"] { flex: 1; min-width: 0; }
   .step-btn { flex: none; width: 26px; height: 26px; padding: 0; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; font-size: 1rem; line-height: 1; cursor: pointer; }
@@ -117,6 +126,16 @@
       <div class="control">
         <div class="row"><label for="inPlanAge">Plan to age</label><output id="outPlanAge" for="inPlanAge">95</output></div>
         <input type="range" id="inPlanAge" min="76" max="100" step="1" value="95">
+      </div>
+      <div class="control pension-control">
+        <div class="row pension-row">
+          <label for="inStatePension">Include UK State Pension</label>
+          <label class="switch">
+            <input type="checkbox" id="inStatePension" role="switch" aria-label="Include UK State Pension">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+        </div>
+        <p class="hint">Assumes the full new State Pension (£241.30/week, 2026–27) from age 68. Actual entitlement varies.</p>
       </div>
       <p class="hint">UK life expectancy at birth: 79.4 years (men), 83.3 (women) — ONS 2023–25. Planning past the average leaves margin for living longer.</p>
       <p class="note">Growth compounds monthly at a fixed rate. Today's £ assumes contributions rise with inflation. Projections only, not financial advice.</p>
@@ -189,6 +208,7 @@
     retire: $('inRetireAge'),
     plan: $('inPlanAge')
   };
+  var statePension = $('inStatePension');
 
   function r2(v) { return Math.round(v * 100) / 100; }
 
@@ -219,6 +239,9 @@
   }
 
   var view = 'nominal';
+  var STATE_PENSION_AGE = 68;
+  var STATE_PENSION_WEEKLY = 241.30;
+  var STATE_PENSION_MONTHLY = STATE_PENSION_WEEKLY * 52 / 12;
 
   function realRate(nominal, inflation) {
     return ((1 + nominal / 100) / (1 + inflation / 100) - 1) * 100;
@@ -244,7 +267,8 @@
       inflation: +els.inflation.value,
       currentAge: +els.current.value,
       retireAge: +els.retire.value,
-      planAge: +els.plan.value
+      planAge: +els.plan.value,
+      statePension: statePension.checked
     };
   }
 
@@ -265,15 +289,43 @@
     return { points: points, endAge: p.currentAge + years, years: years };
   }
 
-  function safeWithdrawal(value, endAge, annualRate, planAge) {
+  function safeWithdrawal(value, endAge, annualRate, planAge, includeStatePension) {
     var months = (planAge - endAge) * 12;
     if (!(months > 0)) return null;
-    if (!(value > 0)) return { monthly: 0, yearly: 0, months: months };
+    var pensionStart = Math.max(0, (STATE_PENSION_AGE - endAge) * 12);
+    var pensionMonths = includeStatePension ? Math.max(0, months - pensionStart) : 0;
     var q = 1 + annualRate / 100 / 12;
-    var w = q === 1 ? value / months : value * (q - 1) / (1 - Math.pow(q, -months));
-    if (!isFinite(w) || w < 0) w = 0;
-    var monthly = Math.floor(w);
-    return { monthly: monthly, yearly: monthly * 12, months: months };
+
+    if (!pensionMonths) {
+      if (!(value > 0)) return { monthly: 0, yearly: 0, months: months, pensionMonthly: 0 };
+      var w = q === 1 ? value / months : value * (q - 1) / (1 - Math.pow(q, -months));
+      if (!isFinite(w) || w < 0) w = 0;
+      var monthly = Math.floor(w);
+      return { monthly: monthly, yearly: monthly * 12, months: months, pensionMonthly: 0 };
+    }
+
+    function potLasts(monthly) {
+      var balance = value;
+      for (var i = 0; i < months; i++) {
+        balance = balance * q + (i >= pensionStart ? STATE_PENSION_MONTHLY : 0) - monthly;
+        if (balance < 0) return false;
+      }
+      return true;
+    }
+
+    var totalGrowth = Math.pow(q, months);
+    var totalAnnuity = q === 1 ? months : (totalGrowth - 1) / (q - 1);
+    var pensionGrowth = Math.pow(q, pensionMonths);
+    var pensionAnnuity = q === 1 ? pensionMonths : (pensionGrowth - 1) / (q - 1);
+    var high = (value * totalGrowth + STATE_PENSION_MONTHLY * pensionAnnuity) / totalAnnuity + 1;
+    var low = 0;
+    for (var i = 0; i < 60; i++) {
+      var mid = (low + high) / 2;
+      if (potLasts(mid)) low = mid;
+      else high = mid;
+    }
+    var monthly = Math.floor(low);
+    return { monthly: monthly, yearly: monthly * 12, months: months, pensionMonthly: STATE_PENSION_MONTHLY };
   }
 
   function niceStep(raw) {
@@ -331,15 +383,20 @@
 
   function renderWithdrawal(d, p) {
     var last = d.points[d.points.length - 1];
-    $('withdrawalLabel').textContent = 'Safe monthly withdrawal · to age ' + p.planAge + moneyLabel();
-    var w = safeWithdrawal(last.value, d.endAge, p.rate, p.planAge);
+    var label = 'Safe monthly withdrawal' + (p.statePension ? ' (incl. pension)' : '');
+    $('withdrawalLabel').textContent = label + ' · to age ' + p.planAge + moneyLabel();
+    var w = safeWithdrawal(last.value, d.endAge, p.rate, p.planAge, p.statePension);
     if (!w) {
       $('statWithdrawal').textContent = '—';
       $('withdrawalDesc').textContent = 'Plan age must be above retirement age for this estimate.';
       return;
     }
     $('statWithdrawal').textContent = gbp.format(w.monthly);
-    $('withdrawalDesc').textContent = gbp.format(w.yearly) + ' a year · pot lasts to age ' + p.planAge + ' at ' + p.rate.toFixed(1) + '% ' + (view === 'real' ? 'real ' : '') + 'growth';
+    var desc = gbp.format(w.yearly) + ' a year · pot lasts to age ' + p.planAge + ' at ' + p.rate.toFixed(1) + '% ' + (view === 'real' ? 'real ' : '') + 'growth';
+    if (p.statePension && w.pensionMonthly) {
+      desc += ' · total includes ' + gbp.format(w.pensionMonthly) + '/month State Pension from age 68';
+    }
+    $('withdrawalDesc').textContent = desc;
   }
 
   function renderArea(points) {
@@ -553,6 +610,7 @@
   var shareText = 'Check out my savings projection app: https://oramm27.github.io/Investment-Growth-Basic/';
   $('shareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(shareText);
 
+  statePension.addEventListener('change', onInputChange);
   $('viewNominal').addEventListener('click', function () { setView('nominal'); });
   $('viewReal').addEventListener('click', function () { setView('real'); });
 
