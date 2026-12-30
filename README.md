@@ -9,7 +9,7 @@ A self-contained savings growth projection app. No dependencies, no CDNs, no bui
 - Future £ / Today's £ toggle: a real-terms view that adjusts for inflation
 - Area chart of total value vs contributions, with hover details
 - Stacked bar chart of contributions and growth by age
-- Safe monthly withdrawal estimate to a chosen plan age (90–100, default 95), with a note of current ONS UK life expectancy
+- Safe monthly withdrawal estimate to a chosen plan age (76–100, default 95), with a note of current ONS UK life expectancy
 
 ## Run locally
 
